@@ -1,16 +1,39 @@
+# Python
 .venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
+
+# IDE
+.vscode/
+.idea/
+
+# macOS
 .DS_Store
+
+# Environment variables
 .env
+
+# Datasets
 data/*
 !data/README.md
+
+# Trained models
 artifacts/*
 !artifacts/.gitkeep
+
+# Reports
 reports/*
 !reports/VALIDATION.md
 !reports/benchmark_fd001_quick.csv
 !reports/run_fd001_*.json
+!reports/benchmark_final.csv
+
+# MLflow
 mlruns/
+
+# Local databases
 *.db
+*.db-shm
+*.db-wal
+*.db-journal
