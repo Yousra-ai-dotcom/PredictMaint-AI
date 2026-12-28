@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.env
+data/*
+!data/README.md
+artifacts/*
+!artifacts/.gitkeep
+reports/*
+!reports/VALIDATION.md
+!reports/benchmark_fd001_quick.csv
+!reports/run_fd001_*.json
+mlruns/
+*.db

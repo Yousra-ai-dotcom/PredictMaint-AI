@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "config": {
+    "seed": 42,
+    "subset": "FD001",
+    "validation_fraction": 0.2,
+    "window": 30,
+    "rolling_window": 5,
+    "epochs": 1,
+    "batch_size": 256,
+    "learning_rate": 0.001,
+    "patience": 4,
+    "healthy_rul": 80,
+    "warning_rul": 50,
+    "critical_rul": 20
+  },
+  "best_model": "transformer",
+  "models": [
+    {
+      "model": "lstm",
+      "file": "lstm.pt",
+      "family": "DL",
+      "validation": {
+        "mae": 20.74204444885254,
+        "rmse": 25.230215649856845,
+        "r2": 0.597098171710968,
+        "nasa_score": 513.585686360982
+      },
+      "test": {
+        "mae": 27.299815909862517,
+        "rmse": 36.37732319454201,
+        "r2": 0.2336945170612973,
+        "nasa_score": 49722.15735417825
+      },
+      "fit_and_eval_seconds": 3.399
+    },
+    {
+      "model": "gru",
+      "file": "gru.pt",
+      "family": "DL",
+      "validation": {
+        "mae": 22.541635513305664,
+        "rmse": 32.72455849229482,
+        "r2": 0.32219481468200684,
+        "nasa_score": 77308.8989564755
+      },
+      "test": {
+        "mae": 27.401017186641692,
+        "rmse": 33.89506759137673,
+        "r2": 0.33470621810471546,
+        "nasa_score": 11958.091344735016
+      },
+      "fit_and_eval_seconds": 1.14
+    },
+    {
+      "model": "cnn",
+      "file": "cnn.pt",
+      "family": "DL",
+      "validation": {
+        "mae": 15.837196350097656,
+        "rmse": 22.19487113473516,
+        "r2": 0.6882097125053406,
+        "nasa_score": 453.1206786154228
+      },
+      "test": {
+        "mae": 24.964761567115783,
+        "rmse": 32.21063644920696,
+        "r2": 0.3991873500680191,
+        "nasa_score": 17346.460698428116
+      },
+      "fit_and_eval_seconds": 0.633
+    },
+    {
+      "model": "transformer",
+      "file": "transformer.pt",
+      "family": "DL",
+      "validation": {
+        "mae": 15.969978332519531,
+        "rmse": 19.266367109845284,
+        "r2": 0.7650600075721741,
+        "nasa_score": 136.49624025403642
+      },
+      "test": {
+        "mae": 22.40403582572937,
+        "rmse": 29.63932002193551,
+        "r2": 0.4912822072015701,
+        "nasa_score": 7686.141654202361
+      },
+      "fit_and_eval_seconds": 5.238
+    }
+  ],
+  "train_engines": 80,
+  "validation_engines": 20,
+  "test_engines": 100,
+  "quick": true,
+  "source": "NASA C-MAPSS"
+}

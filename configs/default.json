@@ -1,0 +1,14 @@
+{
+  "seed": 42,
+  "subset": "FD001",
+  "validation_fraction": 0.2,
+  "window": 30,
+  "rolling_window": 5,
+  "epochs": 20,
+  "batch_size": 256,
+  "learning_rate": 0.001,
+  "patience": 4,
+  "healthy_rul": 80,
+  "warning_rul": 50,
+  "critical_rul": 20
+}

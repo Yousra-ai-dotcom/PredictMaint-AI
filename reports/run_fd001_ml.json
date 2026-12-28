@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "config": {
+    "seed": 42,
+    "subset": "FD001",
+    "validation_fraction": 0.2,
+    "window": 30,
+    "rolling_window": 5,
+    "epochs": 2,
+    "batch_size": 256,
+    "learning_rate": 0.001,
+    "patience": 4,
+    "healthy_rul": 80,
+    "warning_rul": 50,
+    "critical_rul": 20
+  },
+  "best_model": "random_forest",
+  "models": [
+    {
+      "model": "linear",
+      "file": "linear.joblib",
+      "family": "ML",
+      "validation": {
+        "mae": 23.922039031982422,
+        "rmse": 29.221309839404338,
+        "r2": 0.4595485329627991,
+        "nasa_score": 983.8739228788647
+      },
+      "test": {
+        "mae": 26.396383514404295,
+        "rmse": 31.78828527390507,
+        "r2": 0.41483996205899376,
+        "nasa_score": 7417.185386189108
+      },
+      "fit_and_eval_seconds": 0.278
+    },
+    {
+      "model": "random_forest",
+      "file": "random_forest.joblib",
+      "family": "ML",
+      "validation": {
+        "mae": 14.648743608243606,
+        "rmse": 23.070606904851108,
+        "r2": 0.663119880275665,
+        "nasa_score": 1075.311702144559
+      },
+      "test": {
+        "mae": 21.513071572871578,
+        "rmse": 29.95969865592603,
+        "r2": 0.4802250595216361,
+        "nasa_score": 33645.6305752139
+      },
+      "fit_and_eval_seconds": 2.676
+    }
+  ],
+  "train_engines": 80,
+  "validation_engines": 20,
+  "test_engines": 100,
+  "quick": true,
+  "source": "NASA C-MAPSS"
+}

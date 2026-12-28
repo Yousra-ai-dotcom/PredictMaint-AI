@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "config": {
+    "seed": 42,
+    "subset": "FD001",
+    "validation_fraction": 0.2,
+    "window": 30,
+    "rolling_window": 5,
+    "epochs": 2,
+    "batch_size": 256,
+    "learning_rate": 0.001,
+    "patience": 4,
+    "healthy_rul": 80,
+    "warning_rul": 50,
+    "critical_rul": 20
+  },
+  "best_model": "xgboost",
+  "models": [
+    {
+      "model": "xgboost",
+      "file": "xgboost.joblib",
+      "family": "ML",
+      "validation": {
+        "mae": 18.151378631591797,
+        "rmse": 22.833688255206113,
+        "r2": 0.6700034141540527,
+        "nasa_score": 274.6161019327434
+      },
+      "test": {
+        "mae": 21.00074701309204,
+        "rmse": 26.33036890172656,
+        "r2": 0.598528848674498,
+        "nasa_score": 6280.041734890661
+      },
+      "fit_and_eval_seconds": 0.493
+    }
+  ],
+  "train_engines": 80,
+  "validation_engines": 20,
+  "test_engines": 100,
+  "quick": true,
+  "source": "NASA C-MAPSS"
+}
