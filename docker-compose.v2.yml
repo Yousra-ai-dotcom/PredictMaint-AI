@@ -3,6 +3,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.v2
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       PREDICTMAINT_ARTIFACTS: /app/artifacts/ml
     volumes: ["./artifacts:/app/artifacts:ro"]
@@ -10,6 +12,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.v2
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       PREDICTMAINT_ARTIFACTS: /app/artifacts/dl
     volumes: ["./artifacts:/app/artifacts:ro"]
@@ -18,6 +22,8 @@ services:
       context: .
       dockerfile: Dockerfile.v2
     command: ["uvicorn","api.gateway:app","--host","0.0.0.0","--port","8010"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       PM_ML_URL: http://ml:8000
       PM_DL_URL: http://dl:8000
@@ -30,6 +36,8 @@ services:
       context: .
       dockerfile: Dockerfile.v2
     command: ["python","-m","streamlit","run","dashboard/v2.py","--server.address","0.0.0.0","--server.port","8510"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
     environment:
       PREDICTMAINT_API: http://gateway:8010
       PYTHONPATH: /app
