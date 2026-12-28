@@ -1,195 +1,259 @@
 # PredictMaint AI
-**Plateforme de maintenance prédictive · NASA C-MAPSS · Machine Learning & Deep Learning**
 
-Prototype de recherche et d’ingénierie pour estimer la durée de vie restante (Remaining Useful Life, RUL) de moteurs à partir de trajectoires de capteurs. Tout fonctionne localement : pas de compte cloud, pas de clé API, pas de service payant obligatoire.
+**End-to-end predictive maintenance platform for aircraft engine degradation | Machine Learning · Deep Learning · Explainable AI · MLOps**
 
-> Ce projet est un démonstrateur académique. Il ne constitue pas un système de décision de maintenance certifié. Les données C-MAPSS sont simulées, les scores d’anomalie ne sont pas des probabilités et les seuils de risque sont heuristiques.
+PredictMaint AI estimates remaining useful life (RUL) from multivariate engine sensor histories, detects atypical behavior, and presents maintenance priorities in an interactive dashboard. It was developed as an independent AI engineering portfolio project using NASA's simulated C-MAPSS turbofan dataset.
 
-## 1. Architecture
+The platform runs locally on a MacBook Air M3 with CPU inference and training. No paid cloud services or API keys are required.
+
+> **Research prototype — V2.1.** This is not a certified aviation maintenance system. Predictions, anomaly scores and configurable alert thresholds are experimental decision-support indicators, not failure probabilities or operational recommendations.
+
+## Dashboard
+
+![Fleet overview: remaining useful life, maintenance priorities and inventory](docs/screenshots/fleet-overview.webp)
+
+The example above uses the FD001 test trajectories and the validation-selected LSTM: 100 engines, 13,096 observed records, a median predicted RUL of 84.0 cycles, 11 critical alerts and 31 anomaly flags. The alert counts are model- and threshold-dependent, not confirmed faults.
+
+<details>
+<summary>Engine-level analysis</summary>
+
+![Engine analysis and sensor telemetry](docs/screenshots/engine-analysis.webp)
+
+</details>
+
+<details>
+<summary>ML / DL benchmark</summary>
+
+![Model comparison dashboard](docs/screenshots/model-benchmark.webp)
+
+</details>
+
+<details>
+<summary>Prediction errors, per-engine comparison and learning curves</summary>
+
+![Prediction analysis](docs/screenshots/prediction-analysis.webp)
+
+</details>
+
+## Main capabilities
+
+- **Fleet monitoring:** configurable critical and warning thresholds, sortable maintenance priorities, engine search, status filters and CSV/PDF export.
+- **Engine diagnostics:** historical RUL estimates, raw sensor trends and Isolation Forest anomaly scores.
+- **Seven regression models:** Linear Regression, Random Forest, XGBoost, LSTM, GRU, 1D CNN and Transformer.
+- **Benchmarking:** MAE, RMSE, R², asymmetric NASA score, measured training time, error distributions, per-engine comparison and neural learning curves.
+- **Explainable AI:** local Tree SHAP contributions for Random Forest and XGBoost.
+- **Experiment tracking:** local MLflow, separate run artifacts and optional Optuna search for tree-based models.
+- **Application layer:** FastAPI gateway, isolated ML and DL inference workers, Streamlit/Plotly interface and SQLite analysis snapshots.
+- **Engineering:** automated unit/integration tests, GitHub Actions configuration and optional Docker Compose.
+
+## Architecture
 
 ```mermaid
-flowchart LR
- A[NASA C-MAPSS] --> B[Validation et préparation]
- B --> C[Split par moteur]
- C --> D[Features causales]
- D --> E[Linear · RF · XGBoost]
- D --> F[LSTM · GRU · CNN · Transformer]
- D --> G[Isolation Forest]
- E --> H[Benchmark et MLflow]
- F --> H
- H --> I[Artefacts versionnés par dossier]
- G --> I
- I --> J[FastAPI]
- J --> K[Dashboard Streamlit]
- I --> L[Tree SHAP]
- L --> J
+flowchart TD
+    A["NASA C-MAPSS / sensor CSV"] --> B["Validation and engine-level split"]
+    B --> C["Causal feature engineering and preprocessing"]
+    C --> D["ML: Linear, RF, XGBoost"]
+    C --> E["DL: LSTM, GRU, CNN, Transformer"]
+    C --> F["Isolation Forest"]
+    D --> G["Benchmark and MLflow"]
+    E --> G
+    D --> H["ML inference worker"]
+    E --> I["DL inference worker"]
+    F --> H
+    F --> I
+    H --> J["FastAPI gateway"]
+    I --> J
+    H --> K["Tree SHAP"]
+    K --> J
+    J --> L["Streamlit dashboard"]
+    J --> M["SQLite snapshots"]
+    G --> N["Run artifacts and metrics"]
 ```
 
-| Composant | Technologies |
-|---|---|
-| Données, features | Pandas, NumPy, scikit-learn |
-| ML | Linear Regression, Random Forest, XGBoost |
-| DL | PyTorch : LSTM, GRU, 1D-CNN, Transformer |
-| Anomalies et explications | Isolation Forest, Tree SHAP |
-| Expérimentation | MLflow local, SQLite, CSV |
-| Application | FastAPI, Streamlit, Plotly |
-| Industrialisation | Docker Compose, unittest, GitHub Actions |
+The V2 gateway routes inference to independent processes. This avoids loading XGBoost and PyTorch into the same inference process, an arrangement adopted after a native crash was observed in the combined Mac test process. The exact native cause was not isolated.
 
-## 2. Installation sur ton MacBook Air M3
+## Data and methodology
 
-Ouvre le dossier extrait dans VS Code, puis son terminal. Utilise de préférence Python 3.11 arm64 natif (Python 3.12 possible selon les roues des dépendances). Ne lance pas sous Rosetta. Si XGBoost réclame OpenMP, installe `brew install libomp` via Homebrew.
+| Property | FD001 experiment |
+| --- | --- |
+| Data source | NASA C-MAPSS, simulated turbofan degradation |
+| Full training trajectories | 100 engines, 20,631 observations |
+| Model fitting / validation | 80 / 20 engines |
+| Independent test trajectories | 100 engines, 13,096 observed records |
+| Inputs | Cycle, 3 operating settings, 21 sensor channels; derived causal features |
+| Neural sequence length | 30 observations |
+| Model selection | Minimum validation RMSE |
+
+The RUL target is the number of remaining cycles. Complete training trajectories are labeled from their terminal cycles. Truncated test trajectories use the supplied terminal RUL ground truth. A reproducible pseudo-truncation point is used for each validation engine; evaluation on test uses the last observed cycle of each engine.
+
+- Engine IDs are used for grouping, not as predictors.
+- Normalization and feature selection are fitted on training engines only.
+- Rolling statistics and differences use observed history only. Neural sequence windows never cross engine boundaries.
+- Training uses uncapped RUL; negative predicted RUL is clipped to zero.
+- The four neural architectures use a maximum of 20 epochs with early stopping (patience 4). Early stopping can end training before 20 epochs.
+- Test metrics are reported after model selection and do not determine the validation-selected model.
+
+Sources: [NASA C-MAPSS data catalog](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data), [C-MAPSS archive mirror](https://zenodo.org/records/15346912), and Saxena et al., *Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation*, PHM 2008.
+
+## Experimental results
+
+Reported from the standard FD001 training runs performed locally on 28 December 2026, as displayed in the actual dashboard and terminal logs. These are not synthetic smoke-test results. Values are rounded; both model families were trained separately under the project's common evaluation protocol.
+
+| Model | Validation RMSE ↓ | Test RMSE ↓ | Test MAE ↓ | Test R² ↑ | Test NASA score ↓ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LSTM | **18.671** | 32.774 | 23.767 | 0.378 | 622752.903 |
+| Transformer | 19.266 | 29.639 | 22.404 | 0.491 | 7686.141 |
+| XGBoost | 20.318 | **29.026** | **20.983** | **0.512** | 22111.182 |
+| CNN 1D | 21.562 | 29.769 | 22.986 | 0.487 | 7733.275 |
+| Random Forest | 22.214 | 29.809 | 21.387 | 0.485 | 43824.310 |
+| GRU | 27.006 | 31.462 | 24.583 | 0.427 | 33559.135 |
+| Linear Regression | 29.221 | 31.788 | 26.396 | 0.415 | **7417.191** |
+
+MAE and RMSE are in cycles. R² is unitless. The NASA score penalizes RUL overestimation more heavily than underestimation and is a sum over evaluated engines.
+
+**Interpretation:** LSTM was selected by validation RMSE, but XGBoost had the lowest observed test RMSE and MAE. Linear Regression achieved the lowest observed test NASA score. The LSTM validation-to-test gap and large NASA score motivate further generalization and error-asymmetry analysis. The test ranking is descriptive, not a reason to retrospectively select a model. Training budgets differ across architectures; results are a single experiment, not a multi-seed or state-of-the-art comparison.
+
+## Technology stack
+
+| Area | Tools |
+| --- | --- |
+| Data engineering | Python, NumPy, pandas |
+| Machine learning | scikit-learn, XGBoost, Isolation Forest |
+| Deep learning | PyTorch |
+| Explainability | SHAP |
+| MLOps | MLflow, Optuna |
+| Backend | FastAPI, Uvicorn, SQLite |
+| Frontend | Streamlit, Plotly |
+| Reporting | ReportLab |
+| Quality and deployment | unittest, GitHub Actions, Docker Compose |
+
+## Getting started
+
+Run the following from the repository root. Python 3.11 and a native ARM64 environment are recommended on Apple Silicon.
+
+### 1. Install dependencies
 
 ```bash
-cd PredictMaint-AI
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+conda create -n predictmaint python=3.11 -y
+conda activate predictmaint
+export PATH="$CONDA_PREFIX/bin:$PATH"
+python --version
+python -m pip install -r requirements-v2.txt
 ```
 
-Si `python3.11` n'existe pas, installe-le via `brew install python@3.11` ou choisis une installation Python compatible. Vérifie `python --version` et `python -c "import platform; print(platform.machine())"` (attendu sur M3 : arm64). Une installation allégée pour ML classique sans XGBoost, MLflow, UI ni DL est possible avec `pip install -r requirements-core.txt`.
+The PATH line is useful when pyenv shims take priority over Conda. If using an existing environment, skip creation.
 
-## 3. Acquisition et exploration
+### 2. Download and explore the dataset
 
 ```bash
 python scripts/download_data.py
 python -m predictmaint.eda --subset FD001
 ```
 
-Sources :
-- NASA Open Data : https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data
-- Archive historique : https://data.nasa.gov/docs/legacy/CMAPSSData.zip
-- Archive de secours référencée sur Zenodo : https://zenodo.org/records/15346912 (DOI 10.5281/zenodo.15346912).
-- Saxena et al., *Damage Propagation Modeling for Aircraft Engine Run-to-Failure Simulation*, PHM 2008.
-
-Si téléchargement bloqué, récupère manuellement CMAPSSData.zip depuis NASA ou Zenodo, puis :
-```bash
-python scripts/download_data.py --archive ~/Downloads/CMAPSSData.zip
-```
-
-Le script extrait les 12 fichiers attendus, sans extraire de chemins arbitraires. Il vérifie le MD5 publié pour le miroir Zenodo. Les données NASA elles-mêmes ne sont pas fournies dans cette archive.
-
-Format : une ligne = un moteur, un cycle, 3 réglages opérationnels, 21 mesures capteurs. FD001 : une condition et un mode de dégradation ; FD002 : six conditions ; FD003 : une condition et deux modes ; FD004 : six conditions et deux modes. Commencer par FD001.
-
-## 4. Entraînement
-
-### Premier essai (2 modèles et quelques secondes/minutes selon machine)
+The script downloads and extracts the four C-MAPSS subsets. If the legacy NASA URL is unavailable, the configured Zenodo mirror is tried. An existing local C-MAPSS ZIP may also be supplied:
 
 ```bash
-python -m predictmaint.train --subset FD001 --models linear,random_forest --quick --out artifacts/quick
+python scripts/download_data.py --archive /path/to/CMAPSSData.zip
 ```
 
-### Exécution complète (7 modèles, entraînement plus long)
+### 3. Train the models
+
+Keep ML and DL training in separate Python processes on macOS:
 
 ```bash
-python -m predictmaint.train --subset FD001 --device cpu --out artifacts
+python -m predictmaint.train --subset FD001 \
+  --models linear,random_forest,xgboost --out artifacts/ml
+
+python -m predictmaint.train --subset FD001 \
+  --models lstm,gru,cnn,transformer \
+  --epochs 20 --device cpu --out artifacts/dl
 ```
 
-Le CPU est le choix par défaut. Pour tester l'accélération Apple Metal sur les modèles DL : `--device mps`. Si une opération n’est pas supportée, relance avec CPU. La durée et la mémoire varient avec les modèles et le sous-ensemble. Sur un Mac 8 Go, commencer par FD001 et un seul DL à la fois, par exemple :
+Existing trained run directories are protected from overwriting. Reuse them to launch the app or specify a new output directory for new experiments. Data and model binaries are intentionally not required in Git; they are generated locally.
+
+### 4. Launch the V2.1 application
 
 ```bash
-python -m predictmaint.train --models lstm --epochs 5 --out artifacts/lstm_trial
+python scripts/start_v2.py
 ```
 
-Les paramètres se trouvent dans `configs/default.json`. Chaque dossier correspond à une expérience ; une exécution terminée n'est jamais écrasée automatiquement. Pour comparer d'autres hyperparamètres, crée des dossiers distincts et ne choisis qu'avec la validation. Le script complet implémente une configuration par architecture, pas une recherche automatique d'hyperparamètres. Les modes `--quick` diminuent le nombre d'arbres et d'époques et ne constituent pas le benchmark final.
+| Service | Local address |
+| --- | --- |
+| Streamlit dashboard | http://127.0.0.1:8510 |
+| FastAPI interactive documentation | http://127.0.0.1:8010/docs |
+| API health | http://127.0.0.1:8010/health |
+| Internal ML / DL workers | 127.0.0.1:8011 / 8012 |
 
-### MLflow
+Use Ctrl+C to stop the launcher. If a port is occupied, use the launcher options shown by `python scripts/start_v2.py --help`.
 
-Par défaut les runs sont stockés dans `mlflow.db` et leurs artefacts sur disque. Ouvre un deuxième terminal, active le venv et lance :
+### 5. View MLflow experiments
+
+In a separate activated terminal:
 
 ```bash
 mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
 ```
 
-Interface : http://127.0.0.1:5000. Un run par modèle, paramètres, métriques et fichiers du modèle. Option `--no-mlflow` pour exécuter sans MLflow.
+Open http://127.0.0.1:5000.
 
-### Méthodologie et résultats
+### 6. Optional Docker deployment
 
-- Trajectoires train complètes : RUL = dernier cycle observé d'un moteur moins le cycle courant.
-- Test tronqué : RUL = cycles jusqu'à la dernière observation + vrai RUL terminal fourni séparément.
-- Split groupé par identifiant moteur. Les moteurs de validation sont exclus de l'apprentissage, de la normalisation et du choix des variables.
-- Variables : cycle, réglages, capteurs, moyenne et écart-type glissants causaux, différences entre cycles. Ni identifiant moteur ni RUL dans les entrées.
-- Les séquences DL sont des fenêtres de 30 observations, jamais à cheval sur deux moteurs. Au début, remplissage avec la première observation connue.
-- Un point de troncature pseudo-aléatoire reproductible par moteur de validation. Comparaison avec les derniers cycles de chaque moteur test. Sélection exclusivement par RMSE validation. Tous les modèles utilisent la même séparation. Pas de réentraînement final sur validation.
-- MAE/RMSE en cycles (plus bas = mieux), R² (plus haut = mieux), score asymétrique NASA (plus bas = mieux ; surestimer la durée de vie est davantage pénalisé). Attention, le score est une somme dépendante du nombre de moteurs.
-- RUL non plafonnée en apprentissage ; prédictions négatives ramenées à zéro. SHAP explique la prédiction brute d'un arbre, avant ce clipping.
-- Isolation Forest entraînée sur les observations à RUL élevée (ou le quart initial si trop peu). Les 5 % de contamination sont un paramètre, pas un taux réel de panne. Ce module n'a pas de labels d'anomalies ni de benchmark supervisé.
-
-Fichiers produits : `manifest.json`, `benchmark.csv`, `test_predictions.csv`, `history.json`, `sample.csv`, préprocesseur et modèles. Le dossier reports contient les résultats réellement obtenus avant livraison sur FD001 en mode rapide (30 arbres RF, 40 arbres XGBoost, 1 époque DL, trois exécutions distinctes). Voir VALIDATION.md. Ces résultats ne sont pas le benchmark final à 20 époques ; les reproduire et les compléter avant de publier les chiffres dans le portfolio. Les artefacts binaires entraînés ne sont pas inclus, pour éviter les incompatibilités de versions et garder le ZIP léger.
-
-## 5. Lancement du produit
-
-Terminal 1 :
-```bash
-source .venv/bin/activate
-uvicorn api.main:app --host 127.0.0.1 --port 8000
-```
-
-Terminal 2 :
-```bash
-source .venv/bin/activate
-python -m streamlit run dashboard/app.py --server.address 127.0.0.1
-```
-
-- Dashboard : http://127.0.0.1:8501
-- Swagger : http://127.0.0.1:8000/docs
-- Santé API : http://127.0.0.1:8000/health
-
-Pour afficher les artefacts rapides ou une autre expérience, arrête puis relance l'API ainsi :
-```bash
-PREDICTMAINT_ARTIFACTS=artifacts/quick uvicorn api.main:app --host 127.0.0.1 --port 8000
-```
-
-Le dashboard montre l'état du parc, les alertes, les courbes par moteur, le benchmark et les contributions SHAP. L'échantillon provient du jeu test observé, sans labels RUL dans les entrées. Import possible d'un CSV avec les en-têtes :
-```
-engine_id,cycle,setting_1,setting_2,setting_3,sensor_1,...,sensor_21
-```
-Remplacer les points de suspension par tous les champs. Les mesures doivent être numériques, non manquantes et issues de capteurs calibrés de manière compatible. Fournir l'historique complet disponible de chaque moteur pour les modèles DL et les variables glissantes. Les cycles sont supposés ordonnés et les fenêtres correspondent au nombre d'observations, pas aux intervalles de temps irréguliers.
-
-API : GET /models, /sample, /benchmark, /history ; POST /predict (rows, model optionnel, timeline optionnel), POST /explain (rows, engine_id, modèle random_forest ou xgboost). Seuls les artefacts locaux de confiance doivent être chargés, car joblib désérialise du code. API locale sans authentification, non destinée à être exposée publiquement.
-
-## 6. Docker
-
-Une fois `artifacts/manifest.json` généré par l'entraînement local :
+After generating both artifact directories:
 
 ```bash
-docker compose up --build
+docker compose -f docker-compose.v2.yml up --build
 ```
 
-Dashboard et API aux mêmes adresses. Les artefacts sont montés en lecture seule. L'image installe PyTorch et les autres libs, elle peut être volumineuse. Le conteneur utilise CPU, pas MPS. Le build nécessite un accès internet aux registres. Le suivi MLflow reste local hors Compose. Arrêt : `docker compose down`.
+The containers use CPU inference. Train with compatible library versions for serialized model artifacts. Docker configuration is provided; the full Docker deployment has not yet been verified on the Mac. Do not expose this unauthenticated local prototype publicly.
 
-## 7. Tests et mode hors ligne
+## Testing
+
+Run each family separately to preserve process isolation on macOS:
 
 ```bash
-python -m unittest discover -s tests -v
-python -m compileall -q predictmaint api dashboard scripts tests
+python -m unittest discover -s tests -p test_pipeline.py -v
+python -m unittest discover -s tests -p test_v2.py -v
+python -m unittest discover -s tests -p test_optional.py -k test_xgboost -v
+python -m unittest discover -s tests -p test_optional.py -k test_all_deep_architectures -v
 ```
 
-Pour essayer sans NASA, créer uniquement un jeu artificiel dédié à la validation technique :
-```bash
-python scripts/make_demo_data.py
-python -m predictmaint.train --data data/demo --source "SYNTHETIC SMOKE TEST" --models linear,random_forest --quick --no-mlflow --out artifacts/demo
-PREDICTMAINT_ARTIFACTS=artifacts/demo uvicorn api.main:app --host 127.0.0.1 --port 8000
+Core pipeline and isolated model tests have run locally; the seven core tests passed in the shared Mac logs. The V2 regression suite (seven core tests plus five V2 tests) previously passed in the Linux development environment. Technical smoke tests on synthetic data do not establish predictive accuracy on NASA data.
+
+The V2.1 local screenshots confirm the fleet, engine and benchmark views and API connection. SHAP computation, saved snapshot recovery, CSV/PDF exports and the V2 test suite should be checked on the Mac before declaring all user-facing functions validated.
+
+## Repository structure
+
+```text
+PredictMaint-AI/
+├── api/                  # FastAPI worker and gateway
+├── dashboard/            # Streamlit applications
+├── predictmaint/         # Data preparation, training, inference, tuning
+├── configs/              # Model and experiment configuration
+├── scripts/              # Data download and service launcher
+├── tests/                # Regression and integration tests
+├── docs/screenshots/     # Dashboard evidence
+├── data/                 # Locally downloaded data (not tracked)
+├── artifacts/            # Locally trained bundles (not tracked)
+├── reports/              # Selected reproducible reports
+├── .github/workflows/    # CI configuration
+├── Dockerfile.v2
+├── docker-compose.v2.yml
+└── requirements-v2.txt
 ```
 
-Les performances synthétiques ne doivent jamais être présentées comme des résultats C-MAPSS. Les tests couvrent le split par moteur, les labels, le caractère causal des features, les fenêtres et l'intégration entraînement/inférence/API. Les tests DL/XGBoost sont ignorés si les dépendances ne sont pas installées. Voir `reports/VALIDATION.md` pour les vérifications effectuées avant livraison.
+## Limitations and future work
 
-## 8. GitHub et portfolio
+- C-MAPSS contains simulated engine trajectories; actual equipment deployment would require domain validation, calibration, monitoring and safety review.
+- Isolation Forest flags unusual sensor patterns without verified fault labels; anomaly flags do not prove failure.
+- SHAP provides local tree-model attribution, not physical causation or neural-network explanations.
+- Only FD001 standard results are reported here. FD002–FD004 need independent training and validation, especially across varying operating regimes.
+- Repeat experiments across seeds, evaluate overestimation and uncertainty, and use a new held-out evaluation set for future model selection.
+- Optional Optuna tuning is implemented but no optimized NASA benchmark is claimed.
+- The local API has no production authentication or production deployment safeguards.
 
-```bash
-git init
-git branch -M main
-git add .
-git commit -m "Initial PredictMaint AI pipeline"
-```
+## Author
 
-Créer un dépôt privé ou public sur GitHub puis suivre les commandes proposées pour le remote et le push. Le .gitignore exclut les données, modèles entraînés, bases MLflow et environnements.
+**Yousra Ameur** — AI engineering student  
+[GitHub profile](https://github.com/Yousra-ai-dotcom)
 
-Dans ton portfolio, présente ce projet comme un **prototype ML/DL de maintenance prédictive sur données simulées**. Après entraînement, ajoute : architecture, captures du dashboard, métriques réelles, comparaison validation/test, difficultés et limites. Sois prête à expliquer le split par moteur, le choix des fenêtres et la différence entre prédiction RUL et détection d'anomalies.
-
-### Limites et prochaines étapes
-- Pas de certification, d'intervalles d'incertitude, de diagnostic de panne physique ou de surveillance industrielle temps réel.
-- Pour FD002/FD004, un traitement des régimes opérationnels peut améliorer les résultats. Normalisation globale entraînée sur train dans cette V1.
-- Benchmarks à répéter sur plusieurs seeds ; conserver un test final indépendant pour tout choix futur.
-- SHAP local uniquement sur modèles à arbres ; ni explication causale ni SHAP des réseaux DL.
-- Déploiement local, sans authentification, pas de gestion d'utilisateurs ni de base de données de production.
+Independent learning and portfolio project, focused on applied machine learning, deep learning, explainability and end-to-end model integration.

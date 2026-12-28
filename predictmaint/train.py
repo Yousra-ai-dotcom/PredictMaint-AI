@@ -15,15 +15,16 @@ from .metrics import evaluate
 ML = ("linear", "random_forest", "xgboost")
 DL = ("lstm", "gru", "cnn", "transformer")
 
-def estimator(name, seed, quick):
+def estimator(name, seed, quick, params=None):
+    params = params or {}
     if name == "linear":
         return LinearRegression()
     if name == "random_forest":
-        return RandomForestRegressor(n_estimators=30 if quick else 150, min_samples_leaf=3, random_state=seed, n_jobs=-1)
+        return RandomForestRegressor(**{**dict(n_estimators=30 if quick else 150, min_samples_leaf=3, random_state=seed, n_jobs=-1), **params})
     if name == "xgboost":
         from xgboost import XGBRegressor
-        return XGBRegressor(n_estimators=40 if quick else 250, max_depth=5, learning_rate=.05,
-                            objective="reg:squarederror", random_state=seed, n_jobs=4)
+        return XGBRegressor(**{**dict(n_estimators=40 if quick else 250, max_depth=5, learning_rate=.05,
+                            objective="reg:squarederror", random_state=seed, n_jobs=4), **params})
     raise ValueError(name)
 
 def train(args):
@@ -72,7 +73,7 @@ def train(args):
         with tracking.start_run(run_name=name) if tracking else nullcontext():
             start = time.perf_counter()
             if name in ML:
-                model = estimator(name, config["seed"], args.quick).fit(x, y)
+                model = estimator(name, config["seed"], args.quick, config.get("model_params",{}).get(name,{})).fit(x, y)
                 vp, tp = model.predict(vx[vi]), model.predict(tx[ti])
                 path = f"{name}.joblib"
                 joblib.dump(model, out / path)
@@ -95,7 +96,7 @@ def train(args):
             results.append(row)
             predictions[name] = tp
             if tracking:
-                tracking.log_params({**config, "model": name, "quick": args.quick, "device": args.device})
+                tracking.log_params({**{k:json.dumps(v) if isinstance(v,dict) else v for k,v in config.items()}, "model": name, "quick": args.quick, "device": args.device})
                 tracking.log_metrics({f"{split}_{k}": v for split in ("validation","test")
                                       for k,v in row[split].items() if v is not None})
                 tracking.log_metric("fit_and_eval_seconds", row["fit_and_eval_seconds"])

@@ -1,0 +1,16 @@
+FROM python:3.11-slim-bookworm
+WORKDIR /app
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/home/predictmaint
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 predictmaint \
+    && useradd --no-log-init --uid 10001 --gid 10001 --create-home predictmaint \
+    && install -d -o predictmaint -g predictmaint /state
+COPY requirements-docker.txt /app/requirements-docker.txt
+RUN python -m pip install --no-cache-dir --only-binary :all: --require-hashes -r requirements-docker.txt
+# Explicit inference files only. No datasets, model binaries, history, .env or Git.
+COPY api/__init__.py api/main.py api/gateway.py /app/api/
+COPY predictmaint/__init__.py predictmaint/data.py predictmaint/deep.py predictmaint/inference.py predictmaint/v2_catalog.py predictmaint/v2_history.py predictmaint/v2_pdf.py /app/predictmaint/
+COPY dashboard/v2.py /app/dashboard/v2.py
+COPY .streamlit/config.toml /app/.streamlit/config.toml
+USER 10001:10001
+CMD ["uvicorn","api.main:app","--host","0.0.0.0","--port","8000"]

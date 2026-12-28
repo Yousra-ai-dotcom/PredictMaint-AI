@@ -1,0 +1,4 @@
+# Existing V1 dependencies remain in requirements.txt
+-r requirements.txt
+optuna>=4,<5
+reportlab>=4,<5

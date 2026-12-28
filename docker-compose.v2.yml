@@ -1,0 +1,47 @@
+services:
+  ml:
+    build:
+      context: .
+      dockerfile: Dockerfile.v2
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      PREDICTMAINT_ARTIFACTS: /app/artifacts/ml
+    volumes: ["./artifacts:/app/artifacts:ro"]
+  dl:
+    build:
+      context: .
+      dockerfile: Dockerfile.v2
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      PREDICTMAINT_ARTIFACTS: /app/artifacts/dl
+    volumes: ["./artifacts:/app/artifacts:ro"]
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.v2
+    command: ["uvicorn","api.gateway:app","--host","0.0.0.0","--port","8010"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      PM_ML_URL: http://ml:8000
+      PM_DL_URL: http://dl:8000
+      PM_HISTORY_DB: /state/history.db
+    volumes: ["./artifacts:/app/artifacts:ro","predictmaint-state:/state"]
+    ports: ["127.0.0.1:8010:8010"]
+    depends_on: [ml,dl]
+  dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile.v2
+    command: ["python","-m","streamlit","run","dashboard/v2.py","--server.address","0.0.0.0","--server.port","8510"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    environment:
+      PREDICTMAINT_API: http://gateway:8010
+      PYTHONPATH: /app
+    ports: ["127.0.0.1:8510:8510"]
+    depends_on: [gateway]
+volumes:
+  predictmaint-state:
